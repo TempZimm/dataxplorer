@@ -78,13 +78,9 @@ if ask_for_confirmation "Do you want to set up SSL certificates for your domains
   echo "Setting up SSL certificates..."
   sudo certbot --nginx
 
-  echo "Setting up cron job to renew SSL certificates..."
-  # update crontab with `0 5 1 * * sudo certbot renew --preferred-challenges http-01`
-  cron_command="0 5 1 * * sudo certbot renew --preferred-challenges http-01"
-  temp_cron_file=$(mktemp)
-  echo "$cron_command" > "$temp_cron_file"
-  crontab "$temp_cron_file"
-  rm "$temp_cron_file"
+  # Ubuntu's certbot package renews certificates with its own systemd timer, so
+  # no cron job is needed (an earlier version replaced the whole crontab here).
+  echo "Certificates renew automatically. Check the timer with: systemctl list-timers 'certbot*'"
 fi
 
 print_status "Done installing NGINX."
