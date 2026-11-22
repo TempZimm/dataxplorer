@@ -24,7 +24,7 @@ The infra repo only pins images; each app repo builds its own. This page lists w
 
 Tokens:
 
-- **Pulling the images.** The packages are private. Each server logs in once with a classic token that has only `read:packages` (docs/MIGRATION.md, "Before you start"); nothing in GitHub needs it.
+- **Pulling the images.** The packages are private. Each server logs in once with a classic token that has only `read:packages` (README, "Servers"); nothing in GitHub needs it.
 - **`DX_INFRA_TOKEN`**, so a pushed image updates the environments that follow its branch. It's a repository secret in each app repo, which only a repo admin can add. It holds a fine-grained token with access to zimmerman-team/dataxplorer only and **Actions: Read and write** (the organisation may have to approve it). Until it's set, the image is still built and pushed (with a warning), and the tag is updated by hand: run **Update image tag** in dataxplorer's Actions tab (service, branch, commit SHA), which write access is enough for.
 
 Production runs exactly the image staging tested when its PR copies staging's tag.
@@ -77,12 +77,11 @@ Note: dx.server calls it on port 5000, which macOS's AirPlay Receiver can hold.
 Done:
 - Makefile (`make dev` runs Strapi on SQLite, nothing to install), `.env.example`, image workflow. Its Dockerfile is unchanged.
 
-Decided: the live CMS stays where it is (its own compose, its own Postgres) while test and staging move to infra.dx. The `cms` profile stays off on that server, and the client keeps pointing at the existing CMS.
+The old CMS (its own compose and Postgres, outside infra.dx) was retired with the old staging server in November 2026. On the new server it runs through the `cms` profile in one environment, and the other environment points `VITE_CMS_API` at it (README, "Several environments on one server").
 
-Still to do, as a later step of its own:
-- Decide which environment owns the CMS. If one Strapi serves both test and staging, it belongs to neither alone: keep it separate, or give it an environment of its own.
-- Move its data: a `pg_dump` from the existing Postgres, restored into `dx-<env>_cms_db_data`, and `public/uploads` copied into `dx-<env>_cms_uploads`. `make import-legacy` doesn't do this yet.
-- Keep its database credentials (`CMS_DATABASE_*` must match the existing users), then switch on `cms` in `COMPOSE_PROFILES` and point `VITE_CMS_API` at it.
+Still to do:
+- If its content was backed up, restore it: a `pg_dump` into `dx-<env>_cms_db_data`, and `public/uploads` into `dx-<env>_cms_uploads`. Otherwise it starts empty.
+- Add an nginx site for it to `scripts/setup/install_nginx.sh`, which only sets up the app and server sites.
 
 ### rawgraphs-charts
 
@@ -100,13 +99,10 @@ Points from the old per-server stack to carry over or drop:
 - Promtail is deprecated; Alloy replaces it.
 - The backend log is `logging/backend.log`; the old config's `dx_backend.log` path is stale.
 - `minio/minio` can no longer be pulled from Docker Hub or Quay, so the central Loki needs other storage (filesystem, or S3-compatible object storage).
-- The old stack on each server (`/root/DX/monitoring`) can keep running until the central one is ready.
+- The old per-server monitoring stacks went with the old servers in November 2026, so there's no monitoring until the central one is up.
 
-## Branches while migrating
+## Branches
 
-The old servers keep deploying from the submodule setup until they're cut over (MIGRATION.md), building each repo's `Dockerfile` from `main` and `develop`. So the `chore/standardisation` branches can't all merge straight away:
-
-- **Safe to merge into the active branch any time:** dx.client, general-ai-api and CMS-DX. The old setup doesn't use their new files.
-- **Hold until the servers are cut over:** dx.server and dx.backend. The old setup builds their Dockerfiles, and the new ones work differently. Until then, treat these branches as your temp-develop: point the test environment at them with `switch-branch`, merge `develop` (or `main`) into them regularly, and merge them in when staging is cut over.
+The old servers, which deployed from the submodule setup by building each repo's `Dockerfile` from `main` and `develop`, were retired in November 2026. Nothing builds that way any more, so every repo's `chore/standardisation` branch can merge into its active branch, dx.server and dx.backend included.
 
 The infra repo doesn't care what the branches are called, so moving every repo to standard names (`main` and `develop`, plus `staging` if wanted) later is a one-line change per environment in the versions files.

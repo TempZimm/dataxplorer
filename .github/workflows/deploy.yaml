@@ -9,7 +9,7 @@ name: Deploy
 # Each environment deploys on the self-hosted runner labelled with the RUNNER
 # value in its versions file (test shares staging's server, so RUNNER=staging).
 # The server needs a deploy user in the docker group, logged in to ghcr.io once
-# with a read:packages token (docs/MIGRATION.md), and the env file in /opt/dx
+# with a read:packages token (README, "Servers"), and the env file in /opt/dx
 # (or the DX_ENV_DIR variable).
 
 on:

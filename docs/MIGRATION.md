@@ -1,5 +1,7 @@
 # Moving a server off the submodule setup
 
+> **Kept for reference only.** In November 2026 the old DX servers were replaced with fresh ones instead of being moved. Their databases had been open to the internet and were wiped. New servers follow the README's [Servers](../README.md#servers) section, start with empty databases, and need none of this.
+
 A one-off per server and environment. The old setup ran from a checkout (`~/DX`, which is `/root/DX` on the servers) with `docker-compose[.<mode>].yml`, built images on the server, and served the client from `/var/www/html/<mode>`. Afterwards the server pulls images and runs `make up`.
 
 The old volumes and folders are left untouched, so going back is stopping the new stack and starting the old one.

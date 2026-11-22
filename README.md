@@ -167,20 +167,56 @@ Today the server environments are `test`, `staging` and `production`.
 
 ## Servers
 
-`bash scripts/setup.sh` prepares a server: Docker, the env files and key folder in `/opt/dx`, nginx, nightly backups. Each server also needs:
+A new server is set up in this order. System steps run as root; everything for DX (git, make, docker) runs as a `deploy` user.
 
-- **A self-hosted GitHub runner**, running as a user in the `docker` group. Each versions file's `RUNNER=` line names the runner label its environment deploys on (`staging` for test and staging, `prod` for production), so no runner needs relabelling.
-- **A one-time `docker login ghcr.io`** as that user, with a classic GitHub token that has only the `read:packages` scope, because the images are private. `make up` and the deploy workflow both pull with it. Run `echo <token> | docker login ghcr.io -u <github user> --password-stdin`, and log in again when the token expires.
+1. **Lock it down.**
+    - SSH by key only: put `PasswordAuthentication no` in `/etc/ssh/sshd_config.d/00-no-passwords.conf`, so it's read before cloud-init's own file.
+    - A firewall that lets in only 22, 80 and 443. Use the hosting provider's if you can, ufw otherwise. Docker bypasses ufw for the ports it publishes, which is one reason compose binds every port to `127.0.0.1` and never publishes a database.
+    - Add swap if the server has none.
+2. **Run `bash scripts/setup.sh` as root**, from a clone in `/opt/dx/infra.dx`. It installs Docker, creates the env files and the key folder in `/opt/dx`, and sets up Kaggle and HDX.
+    - Answer no to nginx: certbot needs DNS pointing at the server first.
+    - Answer no to the nightly jobs and the base data: they come later, as `deploy`.
+3. **Create the deploy user** and give it `/opt/dx`:
+
+    ```bash
+    adduser --disabled-password --gecos '' deploy
+    usermod -aG docker deploy && chown -R deploy:deploy /opt/dx
+    ```
+
+    From here on, work as `deploy` (`sudo -iu deploy`). Being in the `docker` group is effectively root access, so give the user no other rights.
+4. **Log in to ghcr.io as `deploy`.** The images are private, so use a classic GitHub token that has only the `read:packages` scope. `make up` and the deploy workflow both pull with it:
+
+    ```bash
+    echo <token> | docker login ghcr.io -u <github user> --password-stdin
+    ```
+
+    Log in again with a new token before the old one expires.
+5. **Fill in the env files.** Use new random passwords and secrets for every environment (`openssl rand -hex 24`), never the example values. Environments that share a server need different ports and a lower `BACKEND_MEMORY_LIMIT` (below).
+6. **Start each environment**, then load the sample data if you want it:
+
+    ```bash
+    make up ENV=<env> ENV_DIR=/opt/dx
+    make seed ENV=<env> ENV_DIR=/opt/dx
+    ```
+
+7. **Set up the nightly jobs, as `deploy`:**
+    - `bash scripts/setup/setup_db_snapshots.sh /opt/dx` runs `make backup` for each environment you pick. The snapshots stay on the server, so copy them elsewhere too.
+    - `bash scripts/setup/setup_cron.sh` sets up the federated sources index. Give it that environment's `BACKEND_PORT`.
+8. **Set up nginx and HTTPS, as root, once DNS points at the server:** `bash scripts/setup/install_nginx.sh`. Certificates renew through certbot's own systemd timer.
+9. **Deploys.** The deploy workflows run on a self-hosted GitHub runner on the server.
+    - The runner runs as `deploy`, with the label in the versions file's `RUNNER=` line: `staging` for test and staging, `prod` for production.
+    - Registering a runner needs a repo admin.
+    - Until there is one, deploy by hand: `cd /opt/dx/infra.dx && git pull && make up ENV=<env> ENV_DIR=/opt/dx`.
 
 ### Several environments on one server
 
 Test and staging share a server. Nothing extra is needed beyond what each environment has anyway:
 
-- **One runner.** Both versions files say `RUNNER=staging`, so both environments deploy on the server's existing staging runner, one after the other.
-- **One env file each**, `/opt/dx/.env.test` and `/opt/dx/.env.staging`, with their own ports (the defaults in `.env.example` already differ) and `BACKEND_MEMORY_LIMIT` set so the two backends fit the server's memory, for example `4G` each. They can share `/opt/dx/secrets`.
+- **One runner**, once there is one. Both versions files say `RUNNER=staging`, so both environments deploy on the server's staging runner, one after the other.
+- **One env file each**, `/opt/dx/.env.test` and `/opt/dx/.env.staging`. Each has its own ports (the defaults in `.env.example` already differ), and `BACKEND_MEMORY_LIMIT` set so the two backends fit the server's memory: for example `2G` each on an 8 GB server with swap. They can share `/opt/dx/secrets`.
 - **Everything else is separate already**: each environment is its own compose project (`dx-test`, `dx-staging`) with its own containers, network and data volumes. Deploying, stopping or restoring one never touches the other.
-- **nginx**: `scripts/setup/install_nginx.sh` sets up a site per environment, each pointing at that environment's ports.
-- **The CMS** keeps running there as before, outside infra.dx, for now: leave `COMPOSE_PROFILES` empty and point `VITE_CMS_API` at it ([docs/MIGRATION.md](docs/MIGRATION.md), step 7).
+- **nginx**: `scripts/setup/install_nginx.sh` sets up an app site and a server site per environment, each pointing at that environment's ports.
+- **The CMS** runs in one environment only: set `COMPOSE_PROFILES=cms` in its env file, and point the other environment's `VITE_CMS_API` at it. That's how one CMS served both before. The nginx script has no CMS site yet, so add one by hand that proxies the CMS address to that environment's `CMS_PORT`.
 
 ## Logs and monitoring
 
@@ -190,7 +226,7 @@ Monitoring runs on a separate server for all projects, so nothing in this repo r
 - **A log agent per server, not per environment.** The monitoring server's setup installs one agent on each DX server (Grafana Alloy). It reads every container's logs through the Docker socket, plus nginx's logs, and pushes them over HTTPS to the central Loki. One agent covers test and staging together.
 - **The apps' own logs are on stdout too.** The server's and backend's loggers write every line to stdout as well as to their files (`logging/dx_server.log`, `logging/backend.log`, kept in the `server_logs` and `backend_logs` volumes), so the agent needs nothing but Docker's logs. Browser logs the client posts to the server are marked `[client]`. `LOG_LEVEL` in the env file sets how much both write to stdout (default `info`; the backend's file still gets everything).
 
-Moving a server from the old submodule setup is a one-off with its own guide: [docs/MIGRATION.md](docs/MIGRATION.md). What each app repo must add for this to work is in [docs/APP-REPOS.md](docs/APP-REPOS.md).
+The old DX servers were replaced with new ones in November 2026 instead of being moved, so [docs/MIGRATION.md](docs/MIGRATION.md) is kept for reference only. What each app repo must add for this to work is in [docs/APP-REPOS.md](docs/APP-REPOS.md).
 
 ## Code management
 
