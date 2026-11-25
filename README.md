@@ -167,6 +167,8 @@ Today the server environments are `test`, `staging` and `production`.
 
 ## Servers
 
+For the short version, covering the monitoring server too and how to set up another project the same way, see [docs/SETUP-GUIDE.md](docs/SETUP-GUIDE.md).
+
 A new server is set up in this order. System steps run as root; everything for DX (git, make, docker) runs as a `deploy` user.
 
 1. **Lock it down.**
