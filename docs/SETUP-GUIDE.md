@@ -42,11 +42,16 @@ The old DX servers published MongoDB to the internet without a password, and ran
 3. The `deploy` workflow runs on the server's self-hosted runner. `make up ENV=<env>` pulls the new tag and restarts what changed.
 4. Production follows no branch. To release, open a PR that copies staging's tags into `versions.production.env`.
 
-**Until there's a runner and a `DX_INFRA_TOKEN`** (both need a repo admin), steps 2 and 3 are manual. Run **Update image tag** in the infra repo's Actions tab, then on the server:
+**Until infra.dx is merged into `main`, and a repo admin has added the runner and `DX_INFRA_TOKEN`**, steps 2 and 3 are manual:
 
-```bash
-cd /opt/dx/infra.dx && git pull && make up ENV=<env> ENV_DIR=/opt/dx
-```
+1. In `versions.<env>.env`, set the service's `_TAG` to the image's commit SHA. Commit and push it to the branch the server has checked out (`feat/infra-repo` until the merge).
+2. On the server, as `deploy`:
+
+    ```bash
+    cd /opt/dx/infra.dx && git pull && make up ENV=<env> ENV_DIR=/opt/dx
+    ```
+
+GitHub only offers the `update-tag` workflow once it's on `main`. After the merge, **Update image tag** in the infra repo's Actions tab does the first step for you, but its deploy job waits for a runner.
 
 ## Set up a project server
 

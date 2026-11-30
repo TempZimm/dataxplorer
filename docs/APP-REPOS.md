@@ -25,7 +25,7 @@ The infra repo only pins images; each app repo builds its own. This page lists w
 Tokens:
 
 - **Pulling the images.** The packages are private. Each server logs in once with a classic token that has only `read:packages` (README, "Servers"); nothing in GitHub needs it.
-- **`DX_INFRA_TOKEN`**, so a pushed image updates the environments that follow its branch. It's a repository secret in each app repo, which only a repo admin can add. It holds a fine-grained token with access to zimmerman-team/dataxplorer only and **Actions: Read and write** (the organisation may have to approve it). Until it's set, the image is still built and pushed (with a warning), and the tag is updated by hand: run **Update image tag** in dataxplorer's Actions tab (service, branch, commit SHA), which write access is enough for.
+- **`DX_INFRA_TOKEN`**, so a pushed image updates the environments that follow its branch. It's a repository secret in each app repo, which only a repo admin can add. It holds a fine-grained token with access to zimmerman-team/dataxplorer only and **Actions: Read and write** (the organisation may have to approve it). Until it's set, the image is still built and pushed (with a warning), and the tag is updated by hand: edit `versions.<env>.env`, or, once infra.dx is on `main`, run **Update image tag** in dataxplorer's Actions tab (service, branch, commit SHA), which write access is enough for.
 
 Production runs exactly the image staging tested when its PR copies staging's tag.
 
