@@ -36,6 +36,10 @@ Production runs exactly the image staging tested when its PR copies staging's ta
 Done:
 - Its own `Dockerfile`: builds rawgraphs-charts from a pinned commit (`RAWGRAPHS_REF`, the same one the server pins), links it in, builds the app, and serves `build/` with nginx on port 80, falling back to `index.html` for client-side routes.
 - Settings when the container starts, not at build time: for Docker builds a small Vite plugin (`vite.config.ts`) turns every `import.meta.env.VITE_*` into a read from `window.__DX_ENV__`, and `docker/40-env-js.sh` writes the container's `VITE_*` variables to `env.js` when it starts. No app code changed; `yarn dev` still reads `.env`.
+- nginx runs as the image's `nginx` user (uid 101), still on port 80: Docker lets a container's non-root processes use it. It owns only its temp files and `env.js`; the client has no volumes or key files. No dependency's install scripts run when it builds (`--ignore-scripts`).
+
+Still to do:
+- The Tests workflow (Cypress) runs the app against the API in the repo secret `REACT_APP_API`, and its calls fail with "Network Error" (the API is down, or doesn't accept the test's origin), so uploads, datasets, charts and stories time out. The login test passes. The secret needs to point at an environment that is up, which takes a repo admin. `develop` has failed this workflow since March 2026.
 
 ### dataxplorer.server (dx.server)
 
