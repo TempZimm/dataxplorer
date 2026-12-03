@@ -24,5 +24,6 @@ read -s -p "Please enter your HDX key (input is hidden): " hdx_key
 echo
 
 mkdir -p "$secrets_dir/backend"
-(umask 077 && echo "hdx_key: $hdx_key" > "$secrets_dir/backend/hdx_configuration.yaml")
+# Readable by others: the backend reads it as uid 1000. On servers, secrets/ is 700.
+(umask 022 && echo "hdx_key: $hdx_key" > "$secrets_dir/backend/hdx_configuration.yaml")
 echo "Wrote $secrets_dir/backend/hdx_configuration.yaml"

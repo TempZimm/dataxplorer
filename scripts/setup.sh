@@ -52,6 +52,8 @@ chmod 700 "$env_dir/secrets"
 # file may not (the backend won't start), so its placeholder has an empty key.
 touch "$env_dir/secrets/backend/kaggle.json"
 [ -s "$env_dir/secrets/backend/hdx_configuration.yaml" ] || echo 'hdx_key: ""' > "$env_dir/secrets/backend/hdx_configuration.yaml"
+# The backend reads them as uid 1000, so they must be readable by others; secrets/ stays 700.
+chmod 644 "$env_dir/secrets/backend/kaggle.json" "$env_dir/secrets/backend/hdx_configuration.yaml"
 
 for environment in test staging production; do
   if [ -f "$env_dir/.env.$environment" ]; then

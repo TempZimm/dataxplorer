@@ -26,5 +26,6 @@ read -s -p "Please enter your Kaggle key: " kaggle_key
 echo
 
 mkdir -p "$secrets_dir/backend"
-(umask 077 && echo "{\"username\":\"$kaggle_username\",\"key\":\"$kaggle_key\"}" > "$secrets_dir/backend/kaggle.json")
+# Readable by others: the backend reads it as uid 1000. On servers, secrets/ is 700.
+(umask 022 && echo "{\"username\":\"$kaggle_username\",\"key\":\"$kaggle_key\"}" > "$secrets_dir/backend/kaggle.json")
 echo "Wrote $secrets_dir/backend/kaggle.json"
