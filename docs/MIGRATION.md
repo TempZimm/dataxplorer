@@ -52,6 +52,7 @@ Move the key files:
 cp /root/DX/dx.backend/kaggle.json /opt/dx/secrets/backend/kaggle.json
 cp /root/DX/dx.backend/.hdx_configuration.yaml /opt/dx/secrets/backend/hdx_configuration.yaml
 cp -r /root/DX/dx.server/google_keys/. /opt/dx/secrets/server/    # if the server uses Google Calendar
+chmod 644 /opt/dx/secrets/server/*    # the server reads them as uid 1000; secrets/ itself stays 700
 ```
 
 The backend won't start with an empty `hdx_configuration.yaml`. If the old one is empty (the old setup created it with `touch`), put `hdx_key: ""` in it.

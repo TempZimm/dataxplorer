@@ -65,6 +65,18 @@ services:
 
   # ------------------------------------------------------------- app services
 
+  # The server runs as its image's node user (uid 1000), but the staging volume
+  # is shared with the backend, which runs as root, and volumes made before the
+  # server stopped running as root belong to root. This gives the server the
+  # folders it writes to, then exits; the server waits for it.
+  server-volumes:
+    image: alpine:3.23
+    command: ["chown", "-R", "1000:1000", "/staging", "/logging"]
+    volumes:
+      - staging_files:/staging
+      - server_logs:/logging
+    logging: *logging
+
   server:
     image: ghcr.io/zimmerman-team/dx-server:${SERVER_TAG:?}
     env_file: ${ENV_FILE:?ENV_FILE is not set. Run docker compose through make.}
@@ -83,8 +95,11 @@ services:
       - parsed_data_files:/app/dx.backend/parsed-data-files
       - server_logs:/app/logging
       # Key files such as the Google Calendar service account; point GOOGLE_CALENDAR_KEY_FILE at /app/secrets/<file>.
+      # The server reads them as uid 1000, so they must be readable by others (644).
       - ${SECRETS_DIR:-./secrets}/server:/app/secrets:ro
     depends_on:
+      server-volumes:
+        condition: service_completed_successfully
       mongo:
         condition: service_healthy
       redis:
